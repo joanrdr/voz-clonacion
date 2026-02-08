@@ -1,0 +1,65 @@
+# Archivos de audio generados
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+
+# Directorios de salida
+batch_output_*/
+output/
+outputs/
+uploads/
+
+# Repositorio Qwen3-TTS (muy pesado, se clona por separado)
+Qwen3-TTS/
+
+# Archivos de referencia de audio (comentar si quieres versionarlos)
+# mi_voz*.wav
+# referencia*.wav
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Entornos virtuales
+venv/
+venv_qwen/
+env/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+*.ipynb
+
+# Caché de modelos (comentar si quieres mantenerlos localmente)
+.cache/
+huggingface/
+
+# Logs
+*.log
+logs/
+
+# Temporal
+tmp/
+temp/
+*.tmp
+
+# Sistema
+.DS_Store
+Thumbs.db

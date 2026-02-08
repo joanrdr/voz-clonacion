@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎤 Clonación de Voz - Qwen3-TTS</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎤 Clonación Profesional de Voz</h1>
+            <p class="subtitle">Powered by Qwen3-TTS - Solo necesitas 3 segundos de audio</p>
+        </header>
+
+        <main>
+            <form id="cloneForm" enctype="multipart/form-data">
+
+                <!-- Paso 1: Seleccionar Modelo -->
+                <div class="form-section">
+                    <h2>📦 Paso 1: Selecciona el Modelo</h2>
+                    <div class="model-options">
+                        {% for key, model in models.items() %}
+                        <label class="model-card {% if key == '1.7B' %}recommended{% endif %}">
+                            <input type="radio" name="model" value="{{ key }}" {% if key == '1.7B' %}checked{% endif %}>
+                            <div class="model-info">
+                                <strong>{{ model.description }}</strong>
+                                <span class="model-size">{{ model.size }}</span>
+                                {% if key == '1.7B' %}
+                                <span class="badge">Recomendado</span>
+                                {% endif %}
+                            </div>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Paso 2: Audio de Referencia -->
+                <div class="form-section">
+                    <h2>🎵 Paso 2: Audio de Referencia</h2>
+                    <div class="quality-notice">
+                        <strong>🎯 Para 99% de Similitud:</strong>
+                        <ul>
+                            <li>✓ Graba <strong>10-15 segundos</strong> (no menos de 10)</li>
+                            <li>✓ Ambiente <strong>100% silencioso</strong></li>
+                            <li>✓ Habla de forma <strong>natural y clara</strong></li>
+                            <li>✓ Usa <strong>micrófono de calidad</strong></li>
+                        </ul>
+                    </div>
+                    <p class="hint">
+                        <strong>Formatos aceptados:</strong> WhatsApp, WAV, MP3, FLAC, OGG, M4A, OPUS, AAC, 3GP, AMR
+                    </p>
+
+                    <!-- Opciones: Grabar o Subir -->
+                    <div class="audio-options">
+                        <button type="button" id="recordOption" class="option-btn active">
+                            <span class="option-icon">🎙️</span>
+                            <span>Grabar Ahora</span>
+                        </button>
+                        <button type="button" id="uploadOption" class="option-btn">
+                            <span class="option-icon">📁</span>
+                            <span>Subir Archivo</span>
+                        </button>
+                    </div>
+
+                    <!-- Sección de Grabación -->
+                    <div id="recordSection" class="record-section">
+                        <div class="record-controls">
+                            <button type="button" id="startRecord" class="record-btn">
+                                <span class="btn-icon">🎙️</span>
+                                <span>Iniciar Grabación</span>
+                            </button>
+                            <button type="button" id="stopRecord" class="record-btn stop-btn" style="display: none;">
+                                <span class="btn-icon">⏹️</span>
+                                <span>Detener Grabación</span>
+                            </button>
+                        </div>
+
+                        <div id="recordingStatus" class="recording-status" style="display: none;">
+                            <div class="recording-indicator">
+                                <span class="pulse"></span>
+                                <span>Grabando... <span id="recordTimer">0:00</span></span>
+                            </div>
+                        </div>
+
+                        <div id="recordedAudioPreview" class="audio-preview" style="display: none;">
+                            <h4>✅ Grabación Completada</h4>
+                            <p style="color: #666; font-size: 0.9em; margin: 10px 0;">
+                                <strong>Importante:</strong> Escucha la grabación antes de continuar.
+                                Si no se oye nada, graba de nuevo hablando más cerca del micrófono.
+                            </p>
+                            <audio id="recordedAudioPlayer" controls preload="auto"></audio>
+                            <div class="recorded-actions">
+                                <button type="button" id="useRecording" class="use-btn">
+                                    ✓ Usar esta Grabación
+                                </button>
+                                <button type="button" id="deleteRecording" class="delete-btn">
+                                    🗑️ Eliminar y Grabar de Nuevo
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sección de Subir Archivo -->
+                    <div id="uploadSection" class="upload-section" style="display: none;">
+                        <div class="file-upload-wrapper">
+                            <input type="file" id="audio_file" name="audio_file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a,.opus,.webm,.aac,.3gp,.amr">
+                            <label for="audio_file" class="file-upload-label">
+                                <span class="upload-icon">📁</span>
+                                <span class="upload-text">Haz clic para seleccionar archivo de audio (incluyendo WhatsApp)</span>
+                            </label>
+                            <div id="fileName" class="file-name"></div>
+                        </div>
+
+                        <div id="audioPreview" class="audio-preview" style="display: none;">
+                            <audio id="audioPlayer" controls></audio>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Paso 3: Transcripción -->
+                <div class="form-section">
+                    <h2>📝 Paso 3: Transcripción del Audio</h2>
+
+                    <div class="transcribe-auto-section">
+                        <button type="button" id="autoTranscribe" class="auto-transcribe-btn">
+                            <span class="btn-icon">🤖</span>
+                            <span class="btn-text">Transcribir Automáticamente</span>
+                        </button>
+                        <p class="transcribe-hint">
+                            ¡Nuevo! El sistema transcribe automáticamente tu audio con IA (Whisper).
+                            No necesitas escribir nada manualmente.
+                        </p>
+                    </div>
+
+                    <div id="transcribing" class="transcribing-status" style="display: none;">
+                        <div class="spinner-small"></div>
+                        <span>Transcribiendo audio con IA...</span>
+                    </div>
+
+                    <div class="important-notice">
+                        <strong>💡 Opciones:</strong>
+                        <ul>
+                            <li>🤖 <strong>Automático:</strong> Usa el botón "Transcribir Automáticamente" (recomendado)</li>
+                            <li>✍️ <strong>Manual:</strong> Escribe exactamente lo que dijiste (con puntuación)</li>
+                        </ul>
+                    </div>
+
+                    <textarea
+                        id="ref_text"
+                        name="ref_text"
+                        rows="4"
+                        placeholder="Haz clic en 'Transcribir Automáticamente' o escribe manualmente aquí..."
+                    ></textarea>
+                    <div class="char-counter">
+                        <span id="refTextCounter">0</span> caracteres
+                    </div>
+                </div>
+
+                <!-- Paso 4: Idioma -->
+                <div class="form-section">
+                    <h2>🌍 Paso 4: Selecciona el Idioma</h2>
+                    <select id="language" name="language" required>
+                        {% for lang in languages %}
+                        <option value="{{ lang }}" {% if lang == 'Spanish' %}selected{% endif %}>
+                            {{ lang }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Paso 5: Texto a Sintetizar -->
+                <div class="form-section">
+                    <h2>💬 Paso 5: Texto que Quieres que Diga tu Voz Clonada</h2>
+                    <p class="hint">
+                        Escribe el texto que quieres generar con tu voz clonada
+                    </p>
+                    <textarea
+                        id="text_to_speak"
+                        name="text_to_speak"
+                        rows="5"
+                        placeholder="Escribe aquí el texto que quieres sintetizar con tu voz clonada..."
+                        required
+                    ></textarea>
+                    <div class="char-counter">
+                        <span id="textCounter">0</span> caracteres
+                    </div>
+                </div>
+
+                <!-- Botón de Generar -->
+                <div class="form-section">
+                    <button type="submit" id="submitBtn" class="submit-btn">
+                        <span class="btn-icon">🎤</span>
+                        <span class="btn-text">Clonar Mi Voz</span>
+                    </button>
+                </div>
+
+            </form>
+
+            <!-- Loading Spinner -->
+            <div id="loading" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Generando tu voz clonada...</p>
+                <p class="loading-hint">Esto puede tardar 10-30 segundos</p>
+            </div>
+
+            <!-- Resultados -->
+            <div id="result" class="result" style="display: none;">
+                <h2>✅ ¡Voz Clonada Exitosamente!</h2>
+
+                <div class="stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Duración:</span>
+                        <span class="stat-value" id="duration">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Calidad:</span>
+                        <span class="stat-value" id="sampleRate">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Tamaño:</span>
+                        <span class="stat-value" id="fileSize">-</span>
+                    </div>
+                </div>
+
+                <div class="audio-player-result">
+                    <h3>🎧 Escucha el Resultado:</h3>
+                    <audio id="resultAudio" controls></audio>
+                </div>
+
+                <div class="action-buttons">
+                    <a id="downloadBtn" href="#" class="download-btn" download>
+                        <span>📥</span> Descargar Audio
+                    </a>
+                    <button id="newCloneBtn" class="secondary-btn">
+                        <span>🔄</span> Clonar Otra Voz
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mensajes de Error -->
+            <div id="error" class="error" style="display: none;">
+                <h3>❌ Error</h3>
+                <p id="errorMessage"></p>
+                <button id="retryBtn" class="secondary-btn">Intentar de Nuevo</button>
+            </div>
+
+        </main>
+
+        <footer>
+            <p>
+                Powered by <strong>Qwen3-TTS</strong> (Alibaba Cloud) |
+                Código Abierto | Apache 2.0
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        // Elementos del DOM
+        const form = document.getElementById('cloneForm');
+        const loading = document.getElementById('loading');
+        const result = document.getElementById('result');
+        const error = document.getElementById('error');
+        const submitBtn = document.getElementById('submitBtn');
+        const audioFileInput = document.getElementById('audio_file');
+        const fileName = document.getElementById('fileName');
+        const audioPreview = document.getElementById('audioPreview');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const refTextCounter = document.getElementById('refTextCounter');
+        const textCounter = document.getElementById('textCounter');
+
+        // Elementos de grabación
+        const recordOption = document.getElementById('recordOption');
+        const uploadOption = document.getElementById('uploadOption');
+        const recordSection = document.getElementById('recordSection');
+        const uploadSection = document.getElementById('uploadSection');
+        const startRecord = document.getElementById('startRecord');
+        const stopRecord = document.getElementById('stopRecord');
+        const recordingStatus = document.getElementById('recordingStatus');
+        const recordedAudioPreview = document.getElementById('recordedAudioPreview');
+        const recordedAudioPlayer = document.getElementById('recordedAudioPlayer');
+        const recordTimer = document.getElementById('recordTimer');
+        const useRecording = document.getElementById('useRecording');
+        const deleteRecording = document.getElementById('deleteRecording');
+
+        // Variables de grabación
+        let mediaRecorder;
+        let audioChunks = [];
+        let recordedBlob = null;
+        let recordingInterval;
+        let recordingStartTime;
+
+        // Cambiar entre Grabar y Subir
+        recordOption.addEventListener('click', function() {
+            recordOption.classList.add('active');
+            uploadOption.classList.remove('active');
+            recordSection.style.display = 'block';
+            uploadSection.style.display = 'none';
+        });
+
+        uploadOption.addEventListener('click', function() {
+            uploadOption.classList.add('active');
+            recordOption.classList.remove('active');
+            uploadSection.style.display = 'block';
+            recordSection.style.display = 'none';
+        });
+
+        // Iniciar grabación
+        startRecord.addEventListener('click', async function() {
+            try {
+                // Solicitar acceso al micrófono con configuración optimizada
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                        sampleRate: 44100
+                    }
+                });
+
+                // Configurar MediaRecorder con formato compatible
+                let options = { mimeType: 'audio/webm' };
+
+                // Intentar con diferentes formatos según el navegador
+                if (!MediaRecorder.isTypeSupported('audio/webm')) {
+                    if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                        options = { mimeType: 'audio/mp4' };
+                    } else if (MediaRecorder.isTypeSupported('audio/ogg')) {
+                        options = { mimeType: 'audio/ogg' };
+                    } else {
+                        options = {};
+                    }
+                }
+
+                mediaRecorder = new MediaRecorder(stream, options);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                        console.log('Chunk recibido:', event.data.size, 'bytes');
+                    }
+                };
+
+                mediaRecorder.onstop = () => {
+                    console.log('Grabación detenida. Chunks:', audioChunks.length);
+
+                    if (audioChunks.length === 0) {
+                        alert('No se capturó audio. Verifica los permisos del micrófono.');
+                        return;
+                    }
+
+                    // Crear blob con el tipo MIME correcto
+                    const mimeType = options.mimeType || 'audio/webm';
+                    recordedBlob = new Blob(audioChunks, { type: mimeType });
+
+                    console.log('Blob creado:', recordedBlob.size, 'bytes, tipo:', recordedBlob.type);
+
+                    if (recordedBlob.size === 0) {
+                        alert('La grabación está vacía. Intenta hablar más cerca del micrófono.');
+                        return;
+                    }
+
+                    const audioUrl = URL.createObjectURL(recordedBlob);
+                    recordedAudioPlayer.src = audioUrl;
+                    recordedAudioPlayer.load(); // Forzar carga del audio
+                    recordedAudioPreview.style.display = 'block';
+
+                    // Detener el stream
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                mediaRecorder.onerror = (event) => {
+                    console.error('Error en grabación:', event.error);
+                    alert('Error durante la grabación: ' + event.error);
+                };
+
+                // Iniciar grabación (capturar datos cada 100ms)
+                mediaRecorder.start(100);
+                recordingStartTime = Date.now();
+
+                // UI
+                startRecord.style.display = 'none';
+                stopRecord.style.display = 'inline-flex';
+                recordingStatus.style.display = 'block';
+                recordedAudioPreview.style.display = 'none';
+
+                // Timer
+                recordingInterval = setInterval(() => {
+                    const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+                    const minutes = Math.floor(elapsed / 60);
+                    const seconds = elapsed % 60;
+                    recordTimer.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+                }, 1000);
+
+                console.log('Grabación iniciada con formato:', options.mimeType || 'default');
+
+            } catch (err) {
+                console.error('Error al acceder al micrófono:', err);
+                alert('Error al acceder al micrófono: ' + err.message + '\n\nAsegúrate de dar permisos al navegador.');
+            }
+        });
+
+        // Detener grabación
+        stopRecord.addEventListener('click', function() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+                clearInterval(recordingInterval);
+
+                // UI
+                startRecord.style.display = 'inline-flex';
+                stopRecord.style.display = 'none';
+                recordingStatus.style.display = 'none';
+            }
+        });
+
+        // Usar grabación
+        useRecording.addEventListener('click', function() {
+            if (!recordedBlob || recordedBlob.size === 0) {
+                alert('No hay grabación disponible. Por favor graba primero.');
+                return;
+            }
+            // Visual feedback
+            useRecording.textContent = '✓ Grabación Lista';
+            useRecording.style.background = '#2e7d32';
+            console.log('Grabación marcada para usar:', recordedBlob.size, 'bytes');
+        });
+
+        // Eliminar grabación
+        deleteRecording.addEventListener('click', function() {
+            recordedBlob = null;
+            recordedAudioPreview.style.display = 'none';
+            recordTimer.textContent = '0:00';
+            useRecording.textContent = '✓ Usar esta Grabación';
+            useRecording.style.background = '';
+        });
+
+        // Preview del archivo de audio
+        audioFileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const fileSizeMB = (file.size / 1024 / 1024).toFixed(2);
+                fileName.textContent = `✓ ${file.name} (${fileSizeMB} MB)`;
+                fileName.style.display = 'block';
+
+                // Intentar mostrar preview
+                const url = URL.createObjectURL(file);
+                const fileExt = file.name.split('.').pop().toLowerCase();
+
+                // Formatos que el navegador puede reproducir directamente
+                const playableFormats = ['wav', 'mp3', 'ogg', 'm4a', 'aac'];
+
+                if (playableFormats.includes(fileExt)) {
+                    audioPlayer.src = url;
+                    audioPreview.style.display = 'block';
+                } else {
+                    // Para formatos como opus, webm, etc que no se reproducen en todos los navegadores
+                    audioPreview.innerHTML = `
+                        <div style="padding: 20px; background: #e8f5e9; border-radius: 8px; text-align: center;">
+                            <p style="margin: 0; color: #2e7d32; font-weight: 600;">
+                                ✅ Archivo cargado correctamente: ${file.name}
+                            </p>
+                            <p style="margin: 10px 0 0 0; color: #666; font-size: 0.9em;">
+                                El navegador no puede reproducir este formato, pero el sistema lo procesará sin problemas.
+                            </p>
+                        </div>
+                    `;
+                    audioPreview.style.display = 'block';
+                }
+            }
+        });
+
+        // Contadores de caracteres
+        document.getElementById('ref_text').addEventListener('input', function(e) {
+            refTextCounter.textContent = e.target.value.length;
+        });
+
+        document.getElementById('text_to_speak').addEventListener('input', function(e) {
+            textCounter.textContent = e.target.value.length;
+        });
+
+        // Transcripción automática
+        document.getElementById('autoTranscribe').addEventListener('click', async function() {
+            // Verificar que hay audio para transcribir
+            let audioToTranscribe = null;
+
+            if (recordedBlob && recordOption.classList.contains('active')) {
+                // Usar audio grabado
+                audioToTranscribe = recordedBlob;
+            } else if (audioFileInput.files.length > 0) {
+                // Usar archivo subido
+                audioToTranscribe = audioFileInput.files[0];
+            } else {
+                alert('Primero graba o sube un audio antes de transcribir.');
+                return;
+            }
+
+            // Mostrar loading
+            document.getElementById('transcribing').style.display = 'flex';
+            document.getElementById('autoTranscribe').disabled = true;
+
+            try {
+                // Preparar FormData
+                const formData = new FormData();
+                formData.append('audio_file', audioToTranscribe, 'audio_to_transcribe.webm');
+
+                // Enviar a transcribir
+                const response = await fetch('/transcribe', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Poner transcripción en el textarea
+                    document.getElementById('ref_text').value = data.transcription;
+                    refTextCounter.textContent = data.transcription.length;
+
+                    // Mostrar mensaje de éxito
+                    alert(`✅ Transcripción completada!\n\nIdioma detectado: ${data.language}\n\nRevisa la transcripción y corrígela si es necesario.`);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+
+            } catch (err) {
+                alert('Error al transcribir: ' + err.message);
+            } finally {
+                // Ocultar loading
+                document.getElementById('transcribing').style.display = 'none';
+                document.getElementById('autoTranscribe').disabled = false;
+            }
+        });
+
+        // Enviar formulario
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            // Ocultar mensajes anteriores
+            result.style.display = 'none';
+            error.style.display = 'none';
+
+            // Preparar datos
+            const formData = new FormData(form);
+
+            // Si usamos grabación en lugar de archivo
+            if (recordedBlob && recordOption.classList.contains('active')) {
+                formData.delete('audio_file');
+                formData.append('audio_file', recordedBlob, 'recorded_audio.wav');
+            }
+
+            // Validar que hay audio
+            if (!formData.get('audio_file') || formData.get('audio_file').size === 0) {
+                showError('Por favor, graba tu voz o sube un archivo de audio');
+                return;
+            }
+
+            // Mostrar loading
+            loading.style.display = 'block';
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/clone', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                // Ocultar loading
+                loading.style.display = 'none';
+                submitBtn.disabled = false;
+
+                if (data.success) {
+                    // Mostrar resultados
+                    document.getElementById('duration').textContent = `${data.duration} segundos`;
+                    document.getElementById('sampleRate').textContent = `${data.sample_rate} Hz`;
+                    document.getElementById('fileSize').textContent = `${data.file_size} MB`;
+
+                    // Configurar audio player
+                    const resultAudio = document.getElementById('resultAudio');
+                    resultAudio.src = `/audio/${data.output_file}`;
+
+                    // Configurar botón de descarga
+                    const downloadBtn = document.getElementById('downloadBtn');
+                    downloadBtn.href = `/download/${data.output_file}`;
+
+                    result.style.display = 'block';
+
+                    // Scroll al resultado
+                    result.scrollIntoView({ behavior: 'smooth' });
+
+                } else {
+                    showError(data.error || 'Error desconocido');
+                }
+
+            } catch (err) {
+                loading.style.display = 'none';
+                submitBtn.disabled = false;
+                showError('Error de conexión: ' + err.message);
+            }
+        });
+
+        // Mostrar error
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            error.style.display = 'block';
+            error.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Botón de reintentar
+        document.getElementById('retryBtn').addEventListener('click', function() {
+            error.style.display = 'none';
+        });
+
+        // Botón de nueva clonación
+        document.getElementById('newCloneBtn').addEventListener('click', function() {
+            result.style.display = 'none';
+            form.reset();
+            fileName.style.display = 'none';
+            audioPreview.style.display = 'none';
+            audioPreview.innerHTML = '<audio id="audioPlayer" controls></audio>';
+            recordedAudioPreview.style.display = 'none';
+            recordedBlob = null;
+            refTextCounter.textContent = '0';
+            textCounter.textContent = '0';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    </script>
+</body>
+</html>
